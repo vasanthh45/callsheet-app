@@ -31,7 +31,7 @@ A single editable draft and a snapshot link cover the daily workflow. Keeping bo
 | HTML5 and CSS3 | Labeled forms and a native share dialog support data entry. Grid, Flexbox and media queries place the preview beside the editor or below it on smaller screens. Print rules lay out the sheet for A4 portrait. |
 | Vanilla JavaScript, ES modules and the DOM API | Handle form events and render user text with `textContent`. Browser-generated UUIDs keep edits attached to the correct entry when its time changes. Internally, fixed-width 24-hour times sort chronologically and display in AM/PM. |
 | Web Storage API and JSON | Serialize the draft to `localStorage` and validate it on restore. Partial shoot details survive a refresh. A failed save displays a warning. |
-| URL API, fragments and percent encoding | Carry a versioned JSON snapshot in the link. A recipient can open the schedule independently of the creator’s browser. The viewer preserves the recipient’s own draft. |
+| URL API, Compression Streams and Base64URL | The browser compresses UTF-8 JSON with DEFLATE and puts the URL-safe result in a `#sheet=v2.` fragment. The viewer validates the snapshot and preserves the recipient’s draft. Complete percent-encoded v1 links still open. |
 | Clipboard and Window Print APIs | Copy a snapshot link and open the standard print or PDF workflow. |
 | Node.js and npm | Run the local static server and test commands. The built-in `node:test` runner and `node:assert/strict` assertions check the logic without additional dependencies. |
 
@@ -48,13 +48,15 @@ A single editable draft and a snapshot link cover the daily workflow. Keeping bo
 
 ## Testing
 
-**14 tests passed, 0 failed, 0 skipped.** The suite checks all 1,440 minutes of a day, including midnight and noon, as well as incomplete time selections, chronological ordering and draft validation. Sharing tests cover Unicode text, empty schedules, invalid entries, malformed or unsupported snapshots and oversized links.
+**17 tests passed, 0 failed, 0 skipped.** The suite checks all 1,440 minutes of a day, incomplete time selections, ordering and draft validation. Sharing tests cover Tamil and accented text, empty and larger schedules, legacy links, truncation, corruption, invalid entries and the PDF fallback.
 
 ## Limitations and future work
 
 The editor supports one calendar day. The draft belongs to the current browser and site. Clearing site data removes it. Scene and cast form changes are committed when you add or save the entry.
 
-Anyone with a snapshot link can read the included information. Encoding provides no encryption. Later edits do not update previously distributed links, so send a fresh link after a schedule change. The app caps the complete URL at 16,000 characters and suggests a PDF for longer sheets. A localhost link requires access to the local server.
+Anyone with the link can read the snapshot. Encoding provides no encryption. Send a fresh link after edits. A localhost link requires access to the local server.
+
+Send the link as a separate message. A link transferred through WhatsApp to Brave arrived cut off at 766 characters during testing. CallSheet limits new URLs to 750 characters as a precaution. Messaging apps may still shorten links. If the sheet is too large, the browser lacks compression support or the recipient gets an incomplete link, choose **Print / Save as PDF** and send the file.
 
 Multiple shoot days would be a practical next step. If teams need live revisions, centralized storage could support a shared schedule that updates in place. Optional production details could follow feedback from teams using the sheet.
 

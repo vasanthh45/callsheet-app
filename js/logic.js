@@ -94,8 +94,10 @@ export function completeDetails(sheet) {
     && sheet.location.trim() && typeof sheet.generalCallTime === "string" && formatTime(sheet.generalCallTime))
 }
 
-// A product limit on the entire encoded URL, including the deployment address.
-const linkLimit = 16000
+// Keep new links below the observed 766-character cut, including the site address.
+const linkLimit = 750
+const legacyLimit = 16000
+const maxSnapshotBytes = 64 * 1024
 const tooLong = "This link is too long. Use Print / Save as PDF to share the whole sheet."
 
 function validateSnapshot(sheet) {
@@ -106,7 +108,22 @@ function validateSnapshot(sheet) {
   }
 }
 
-export function createShareLink(sheet, address) {
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
+}
+
+async function unpackSnapshot(payload) {
+  if (!/^[A-Za-z0-9_-]+$/.test(payload)) throw new Error("Invalid snapshot")
+  const binary = atob(payload.replaceAll("-", "+").replaceAll("_", "/"))
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+  if (base64url(bytes) !== payload) throw new Error("Invalid encoding")
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))
+  const data = await new Response(stream).arrayBuffer()
+  if (data.byteLength > maxSnapshotBytes) throw new Error("Invalid size")
+  return new TextDecoder("utf-8", { fatal: true }).decode(data)
+}
+
+export async function createShareLink(sheet, address) {
   validateSnapshot(sheet)
   const snapshot = {
     date: sheet.date, location: sheet.location, generalCallTime: sheet.generalCallTime,
@@ -115,20 +132,34 @@ export function createShareLink(sheet, address) {
   }
   const url = new URL(address)
   url.search = ""
-  url.hash = "sheet=v1." + encodeURIComponent(JSON.stringify(snapshot))
+  if (typeof CompressionStream === "undefined") {
+    throw new Error("Sharing needs a newer browser. Use Print / Save as PDF instead.")
+  }
+  const json = new Blob([JSON.stringify(snapshot)])
+  if (json.size > maxSnapshotBytes) throw new Error(tooLong)
+  const stream = json.stream().pipeThrough(new CompressionStream("deflate"))
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer())
+  if (bytes.length > linkLimit) throw new Error(tooLong)
+  url.hash = "sheet=v2." + base64url(bytes)
   if (url.href.length > linkLimit) throw new Error(tooLong)
   return url.href
 }
 
-export function readShareLink(address) {
-  if (address.length > linkLimit) throw new Error(tooLong)
+export async function readShareLink(address) {
+  if (address.length > legacyLimit) throw new Error(tooLong)
   const hash = new URL(address).hash
-  if (!hash.startsWith("#sheet=v1.")) throw new Error("This call sheet link uses an unrecognized format.")
+  const legacy = hash.startsWith("#sheet=v1.")
+  if (!legacy && !hash.startsWith("#sheet=v2.")) throw new Error("This call sheet link uses an unrecognized format.")
+  if (!legacy && hash.length > linkLimit) throw new Error(tooLong)
+  if (!legacy && typeof DecompressionStream === "undefined") {
+    throw new Error("Open this sheet in a newer browser or request a PDF.")
+  }
+  const payload = hash.slice("#sheet=v2.".length)
   let sheet
   try {
-    sheet = JSON.parse(decodeURIComponent(hash.slice("#sheet=v1.".length)))
+    sheet = JSON.parse(legacy ? decodeURIComponent(payload) : await unpackSnapshot(payload))
   } catch {
-    throw new Error("This call sheet link is damaged or incomplete.")
+    throw new Error("This link is damaged or incomplete. Try copying the entire message into your browser.")
   }
   validateSnapshot(sheet)
   return sheet

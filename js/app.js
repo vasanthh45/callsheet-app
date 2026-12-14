@@ -283,7 +283,6 @@ const sheetMessage = byId("sheet-message")
 const dialog = byId("share-dialog")
 
 function readyToDistribute() {
-  sheetMessage.textContent = ""
   if (!completeDetails(draft)) {
     sheetMessage.textContent = "Complete the shoot date, shooting location and general call time in the Shoot day tab."
     return false
@@ -296,36 +295,42 @@ function readyToDistribute() {
   return true
 }
 
-// Recheck a visible validation message after the user corrects the sheet.
-const editor = document.querySelector(".editor")
-for (const eventName of ["input", "change", "click", "submit"]) {
-  editor.addEventListener(eventName, () => {
-    if (!sheetMessage.textContent) return
-    const checkLinkSize = sheetMessage.dataset.checkSize === "true"
-    if (readyToDistribute() && checkLinkSize) {
-      try { createShareLink(draft, location.href) }
-      catch (error) { sheetMessage.textContent = error.message }
-    }
-  })
-}
-
-byId("print").addEventListener("click", () => {
-  delete sheetMessage.dataset.checkSize
-  if (readyToDistribute()) window.print()
-})
-
-byId("share").addEventListener("click", () => {
-  sheetMessage.dataset.checkSize = "true"
+// Ignore pending compression results if the schedule changes mid-request.
+let shareRequest = 0
+async function prepareLink(showDialog) {
+  const request = ++shareRequest
   if (!readyToDistribute()) return
   try {
-    byId("share-url").value = createShareLink(draft, location.href)
+    const link = await createShareLink(draft, location.href)
+    if (request !== shareRequest) return
+    sheetMessage.textContent = ""
+    if (!showDialog) return
+    byId("share-url").value = link
     byId("copy-status").textContent = ""
     byId("local-hint").hidden = !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
     dialog.showModal()
   } catch (error) {
-    sheetMessage.textContent = error.message
+    if (request === shareRequest) sheetMessage.textContent = error.message
+  }
+}
+
+const editor = document.querySelector(".editor")
+for (const eventName of ["input", "change", "click", "submit"]) {
+  editor.addEventListener(eventName, () => {
+    shareRequest++
+    if (sheetMessage.textContent) prepareLink(false)
+  })
+}
+
+byId("print").addEventListener("click", () => {
+  shareRequest++
+  if (readyToDistribute()) {
+    sheetMessage.textContent = ""
+    window.print()
   }
 })
+
+byId("share").addEventListener("click", () => prepareLink(true))
 
 byId("close-share").addEventListener("click", () => dialog.close())
 byId("copy").addEventListener("click", async () => {
@@ -340,14 +345,14 @@ byId("copy").addEventListener("click", async () => {
   }
 })
 
-function openViewer() {
+async function openViewer() {
   const link = document.querySelector(".bar a")
   link.href = location.pathname
   link.textContent = "Open editor"
   document.title = "Daily call sheet · CallSheet"
   document.body.classList.add("viewer")
   try {
-    draft = readShareLink(location.href)
+    draft = await readShareLink(location.href)
     byId("date").value = draft.date
     renderDetails()
     document.querySelector(".editor").remove()
@@ -360,7 +365,7 @@ function openViewer() {
   } catch (error) {
     document.querySelector(".workspace").remove()
     document.querySelector("main > h1").textContent = "Unable to open call sheet"
-    byId("viewer-error").textContent = error.message + " Ask the sender for a fresh copy."
+    byId("viewer-error").textContent = error.message + " Ask the sender for a fresh link or PDF."
     byId("viewer-error").hidden = false
   }
 }
@@ -370,6 +375,6 @@ function openViewer() {
 window.addEventListener("hashchange", () => {
   if (sharedMode || location.hash.startsWith("#sheet")) location.reload()
 })
-if (sharedMode) openViewer()
+if (sharedMode) await openViewer()
 else restoreDraft()
 document.body.hidden = false
