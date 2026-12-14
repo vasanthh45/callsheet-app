@@ -2,7 +2,7 @@
 
 CallSheet helps a production manager or assistant director answer two questions for a shoot day: where does the team report, and when does each person need to be there? The manager sets the schedule. Cast and crew can open a read-only call sheet on their phones without signing in.
 
-**Live demo** — Pending deployment.
+**Live demo** — [Open CallSheet](https://callsheet-app-cyan.vercel.app/)
 
 ## Getting started
 
