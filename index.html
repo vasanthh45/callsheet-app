@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eeeae2">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/app.js"></script>
+  <title>CallSheet · Shoot day editor</title>
+</head>
+<body hidden>
+  <header class="bar"><div class="bar-inner">
+    <span class="brand"><span class="slate" aria-hidden="true"></span>CallSheet</span>
+    <a href="#preview">View call sheet <span aria-hidden="true">↘</span></a>
+  </div></header>
+  <main>
+    <h1>Shoot day editor</h1>
+    <p class="intro">Plan your shoot, schedule scenes and cast, and share a call sheet with your team.</p>
+    <p id="viewer-error" role="alert" hidden></p>
+    <div class="workspace">
+      <section class="editor" aria-label="Schedule editor">
+        <nav aria-label="Editor sections" id="sections">
+          <button type="button" data-panel="details" aria-pressed="true">Shoot day</button>
+          <button type="button" data-panel="scenes" aria-pressed="false">Scenes</button>
+          <button type="button" data-panel="cast" aria-pressed="false">Cast</button>
+        </nav>
+        <section id="details" class="panel">
+          <h2>Shoot details</h2>
+          <label for="date">Shoot date</label><input id="date" type="date" required>
+          <label for="location">Shooting location</label><input id="location" placeholder="Enter a location" required>
+          <fieldset id="generalCallTime" class="time-picker" aria-describedby="crew-hint"><legend>General call time</legend></fieldset>
+          <small id="crew-hint">Default reporting time for the crew.</small>
+        </section>
+        <section id="scenes" class="panel" hidden>
+          <h2>Scenes</h2>
+          <form>
+            <label for="number">Scene number</label><input id="number" name="number" placeholder="e.g. 12A" required>
+            <label for="description">Short description</label><input id="description" name="description" required>
+            <fieldset id="time" class="time-picker"><legend>Scene time</legend></fieldset>
+            <div class="actions"><button class="primary">Add scene</button><button type="button" class="cancel" hidden>Cancel edit</button></div>
+          </form>
+          <ul class="entries" aria-label="Manage scenes"></ul>
+        </section>
+        <section id="cast" class="panel" hidden>
+          <h2>Cast</h2>
+          <form>
+            <label for="name">Actor name</label><input id="name" name="name" autocomplete="off" required>
+            <label for="character">Character name</label><input id="character" name="character" required>
+            <fieldset id="callTime" class="time-picker"><legend>Cast call time</legend></fieldset>
+            <div class="actions"><button class="primary">Add cast member</button><button type="button" class="cancel" hidden>Cancel edit</button></div>
+          </form>
+          <ul class="entries" aria-label="Manage cast"></ul>
+        </section>
+        <div class="session-note">
+          <p id="save-status" role="status">No draft saved in this browser yet.</p>
+          <div class="draft-actions"><button id="sample" type="button" aria-describedby="example-hint">Load example</button>
+          <button id="reset" type="button">Reset Sheet</button></div>
+          <small id="example-hint">The example is a fictional shoot in Kerala.</small>
+        </div>
+        <p role="status" id="feedback"></p>
+      </section>
+      <section id="preview" tabindex="-1" aria-labelledby="sheet-title">
+        <header class="sheet-head">
+          <p class="eyebrow"><span class="dot"></span> Live preview</p>
+          <h2 id="sheet-title">Daily call sheet</h2>
+          <dl class="summary">
+            <div><dt>Shoot date</dt><dd id="show-date"></dd></div>
+            <div><dt>Location</dt><dd id="show-location"></dd></div>
+            <div class="general"><dt>General call</dt><dd id="show-call"></dd></div>
+          </dl>
+        </header>
+        <div class="sheet-tools">
+          <div class="actions"><button id="share" class="primary" type="button">Share Call Sheet</button>
+          <button id="print" type="button">Print / Save as PDF</button></div>
+          <p id="sheet-message" role="status"></p>
+        </div>
+        <div class="schedule"><section><h3>Scene schedule <span id="scene-count"></span></h3><div id="scene-list"></div></section>
+        <section><h3>Cast calls <span id="cast-count"></span></h3><div id="cast-list"></div></section></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="share-dialog" aria-labelledby="share-heading">
+    <h2 id="share-heading">Share call sheet</h2>
+    <p>Anyone with this link can read this snapshot. Later edits won’t update it. The link uses encoding without encryption.</p>
+    <p id="local-hint" hidden>This local address works only where the development server is accessible.</p>
+    <label for="share-url">Snapshot link</label><input id="share-url" type="url" readonly>
+    <div class="actions"><button id="copy" class="primary" type="button">Copy link</button>
+    <button id="close-share" type="button">Close</button></div>
+    <p role="status" id="copy-status"></p>
+  </dialog>
+</body>
+</html>
